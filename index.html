@@ -89,40 +89,41 @@
   <h1>מרחב באר שבע PRO — דף הצוותים</h1>
   <p class="sub">כל צוות ממלא את הדף הזה בסוף המשימה. מה שתכתבו כאן עולה ללוח הצוותים במליאה — וזה מה שנשאר מהמפגש.</p>
 
+  <form id="teamForm" action="https://docs.google.com/forms/d/e/1FAIpQLSdwahPPe5_tEEd-ikSr7ljHcGaa8k7LioC-wOEeTuuric6fUQ/formResponse" method="post" target="sink" accept-charset="UTF-8">
+  <iframe name="sink" id="sink" title="sink" style="position:absolute;width:0;height:0;border:0;visibility:hidden"></iframe>
   <div class="grid">
     <section class="card">
       <h2>מי אנחנו</h2>
-      <p class="hint">שם הצוות, השכבות שיש בצוות והאתגר שבחרתם.</p>
+      <p class="hint">שם הצוות והאתגר שבחרתם.</p>
       <label for="team">שם הצוות</label>
-      <input id="team" type="text" placeholder="לדוגמה: צוות הברק">
+      <input id="team" name="entry.2054305223" type="text" required placeholder="לדוגמה: צוות הברק">
       <label for="challenge">האתגר שבחרתם</label>
-      <select id="challenge">
-        <option>1 · המוצר הקטן — בעיה בבית הספר ופתרון</option>
-        <option>2 · הגשר — בנייה מנייר וסלוטייפ</option>
-        <option>3 · החידה הטכנית — פקודות ומסלול</option>
-        <option>4 · הממשק המגניב — מסך לאפליקציה</option>
-        <option>5 · הסיפור של השכבה — ראיון ופוסטר</option>
-        <option>6 · מכונת הרעיונות — פיץ׳ להאקתון</option>
-        <option>7 · המשחק — משחק שמלמד מושג</option>
+      <select id="challenge" name="entry.942748612">
+        <option value="1">1 · המוצר הקטן — בעיה בבית הספר ופתרון</option>
+        <option value="2">2 · הגשר — בנייה מנייר וסלוטייפ</option>
+        <option value="3">3 · החידה הטכנית — פקודות ומסלול</option>
+        <option value="4">4 · הממשק המגניב — מסך לאפליקציה</option>
+        <option value="5">5 · הסיפור של השכבה — ראיון ופוסטר</option>
+        <option value="6">6 · מכונת הרעיונות — פיץ׳ להאקתון</option>
+        <option value="7">7 · המשחק — משחק שמלמד מושג</option>
       </select>
     </section>
 
     <section class="card">
       <h2>מה קרה במשימה</h2>
-      <p class="hint">שתי שורות על מה שעבד, שורה על מה שלא, והרגע הכי מגניב.</p>
-      <label for="worked">מה עבד אצלכם</label>
-      <textarea id="worked" placeholder="מה הצליח, ומי הוביל את זה"></textarea>
-      <label for="stuck">מה לא עבד / מה נתקע</label>
-      <textarea id="stuck" placeholder="איפה נתקעתם ואיך יצאתם מזה"></textarea>
+      <p class="hint">שתי שורות על מה שעבד ומה שנתקע, ומשהו אחד ששווה לשמוע במליאה.</p>
+      <label for="story">מה עבד, ומה נתקע</label>
+      <textarea id="story" name="entry.201871759" placeholder="מה הצליח, איפה נתקעתם ואיך יצאתם מזה"></textarea>
       <label for="moment">הרגע הכי מגניב</label>
-      <input id="moment" type="text" placeholder="משהו אחד שווה לשמוע עליו במליאה">
-      <button class="btn btn-primary" onclick="saveTeam()">שמירה והעלאה ללוח</button>
+      <input id="moment" name="entry.1948042019" type="text" placeholder="משהו אחד שווה לשמוע עליו במליאה">
+      <button class="btn btn-primary" type="submit" id="sendBtn">שמירה והעלאה ללוח</button>
       <div class="result" id="result">
         <h3>הכרטיס עלה ללוח</h3>
-        <p class="hint" id="resultText" style="margin:0">הכרטיס שלכם מופיע עכשיו אצל כולם, כולל אצל המנחה במליאה. אפשר לתקן ולשלוח שוב — הכרטיס יתעדכן.</p>
+        <p class="hint" id="resultText" style="margin:0">הכרטיס שלכם מופיע עכשיו אצל כולם, כולל אצל המנחה במליאה.</p>
       </div>
     </section>
   </div>
+  </form>
 
   <section class="board">
     <div class="board-head">
@@ -156,34 +157,6 @@ function setStatus(state, text){
   if(!el) return;
   el.className = "status" + (state? " "+state : "");
   el.textContent = text;
-}
-
-/* ---- write: native form POST into a hidden iframe (no CORS, works on any phone) ---- */
-function ensureSink(){
-  let f = document.getElementById("sink");
-  if(!f){
-    f = document.createElement("iframe");
-    f.name = "sink"; f.id = "sink";
-    f.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";
-    document.body.appendChild(f);
-  }
-  return f;
-}
-function postToForm(fields){
-  ensureSink();
-  const old = document.getElementById("postForm");
-  if(old) old.remove();
-  const fm = document.createElement("form");
-  fm.id = "postForm";
-  fm.action = FORM_POST; fm.method = "POST"; fm.target = "sink";
-  fm.style.display = "none";
-  Object.keys(fields).forEach(k=>{
-    const i = document.createElement("input");
-    i.type = "hidden"; i.name = k; i.value = fields[k];
-    fm.appendChild(i);
-  });
-  document.body.appendChild(fm);
-  fm.submit();
 }
 
 /* ---- read: Google's gviz JSONP (a script tag, so no CORS anywhere) ---- */
@@ -255,18 +228,15 @@ async function refresh(){
   }
 }
 
-async function saveTeam(){
-  if(!team.value.trim()){ team.focus(); setStatus("offline", "קודם שם הצוות"); return; }
-  const name = team.value.trim();
-  const chNum = (challenge.value.match(/^\s*(\d)/) || [,""])[1];
-  const story = [worked.value.trim(), stuck.value.trim()].filter(Boolean).join(" | ");
+function saveTeam(ev){
+  const form = document.getElementById("teamForm");
+  if(!document.getElementById("team").value.trim()){
+    ev.preventDefault();
+    document.getElementById("team").focus();
+    setStatus("offline", "קודם שם הצוות");
+    return;
+  }
   setStatus("", "שולח ללוח…");
-  postToForm({
-    "entry.2054305223": name,
-    "entry.942748612": chNum,
-    "entry.201871759": story,
-    "entry.1948042019": momentEl.value.trim()
-  });
   const res = document.getElementById("result");
   res.classList.add("show");
   document.getElementById("resultText").textContent = "שולח… הכרטיס יופיע על הלוח בעוד רגע, אצל כולם.";
@@ -274,10 +244,12 @@ async function saveTeam(){
     document.getElementById("resultText").textContent = "הכרטיס שלכם עלה ללוח. אפשר לתקן ולשלוח שוב — הכרטיס יתעדכן אצל כולם.";
     setStatus("live", "נשלח ללוח");
     await refresh();
-  }, 3000);
+  }, 3500);
 }
 
 (function init(){
+  const form = document.getElementById("teamForm");
+  if(form) form.addEventListener("submit", saveTeam);
   render([]);
   refresh();
   setInterval(()=>{ if(document.visibilityState !== "hidden") refresh(); }, PROJECTOR ? 6000 : 9000);
