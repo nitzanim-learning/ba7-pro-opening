@@ -95,12 +95,6 @@
       <p class="hint">שם הצוות, השכבות שיש בצוות והאתגר שבחרתם.</p>
       <label for="team">שם הצוות</label>
       <input id="team" type="text" placeholder="לדוגמה: צוות הברק">
-      <label>מי בצוות? (סמנו את השכבות שיש אצלכם)</label>
-      <div class="grades">
-        <div class="grade"><b>י׳</b><input type="checkbox" data-grade="י׳" checked></div>
-        <div class="grade"><b>י״א</b><input type="checkbox" data-grade="י״א" checked></div>
-        <div class="grade"><b>י״ב</b><input type="checkbox" data-grade="י״ב" checked></div>
-      </div>
       <label for="challenge">האתגר שבחרתם</label>
       <select id="challenge">
         <option>1 · המוצר הקטן — בעיה בבית הספר ופתרון</option>
@@ -144,10 +138,9 @@
 </div>
 
 <script>
-const TOPIC = "nitzanim-ba7-open-7k2q";
-const API = "https://ntfy.sh/" + TOPIC;
-const APP = "ba7-opening-v1";
-const KEY = "pro-openers-teams-v1";
+const SHEET = "1mVaQOjNkfKOApFz-NO3FoRWcakkZG0liwUA2Gdkw4JU";
+const FORM_POST = "https://docs.google.com/forms/d/e/1FAIpQLSdwahPPe5_tEEd-ikSr7ljHcGaa8k7LioC-wOEeTuuric6fUQ/formResponse";
+const FORM_VIEW = "https://docs.google.com/forms/d/e/1FAIpQLSdwahPPe5_tEEd-ikSr7ljHcGaa8k7LioC-wOEeTuuric6fUQ/viewform";
 const PROJECTOR = location.hash.indexOf("projector") >= 0;
 if (PROJECTOR) document.body.classList.add("projector");
 
@@ -157,34 +150,90 @@ const stuck = document.getElementById("stuck");
 const momentEl = document.getElementById("moment");
 const challenge = document.getElementById("challenge");
 
-function grades(){
-  return [...document.querySelectorAll("input[data-grade]")].filter(i=>i.checked).map(i=>i.dataset.grade);
-}
-function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; } }
-function save(list){ try{ localStorage.setItem(KEY, JSON.stringify(list)); }catch(e){} }
-function myId(){
-  let i = localStorage.getItem("pro-openers-id");
-  if(!i){ i = Math.random().toString(36).slice(2,10) + Date.now().toString(36); localStorage.setItem("pro-openers-id", i); }
-  return i;
-}
-function entryFromForm(){
-  return {
-    app: APP, team_id: myId(),
-    name: team.value.trim() || "צוות בלי שם",
-    grades: grades(), challenge: challenge.value,
-    worked: worked.value.trim(), stuck: stuck.value.trim(), moment: momentEl.value.trim(),
-    at: Date.now()
-  };
-}
 function esc(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function setStatus(state, text){
+  const el = document.getElementById("status");
+  if(!el) return;
+  el.className = "status" + (state? " "+state : "");
+  el.textContent = text;
+}
+
+/* ---- write: native form POST into a hidden iframe (no CORS, works on any phone) ---- */
+function ensureSink(){
+  let f = document.getElementById("sink");
+  if(!f){
+    f = document.createElement("iframe");
+    f.name = "sink"; f.id = "sink";
+    f.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(f);
+  }
+  return f;
+}
+function postToForm(fields){
+  ensureSink();
+  const old = document.getElementById("postForm");
+  if(old) old.remove();
+  const fm = document.createElement("form");
+  fm.id = "postForm";
+  fm.action = FORM_POST; fm.method = "POST"; fm.target = "sink";
+  fm.style.display = "none";
+  Object.keys(fields).forEach(k=>{
+    const i = document.createElement("input");
+    i.type = "hidden"; i.name = k; i.value = fields[k];
+    fm.appendChild(i);
+  });
+  document.body.appendChild(fm);
+  fm.submit();
+}
+
+/* ---- read: Google's gviz JSONP (a script tag, so no CORS anywhere) ---- */
+let jsonpSeq = 0;
+function loadBoard(){
+  return new Promise((resolve, reject)=>{
+    const cb = "ba7board" + (++jsonpSeq);
+    const sc = document.createElement("script");
+    const clean = ()=>{ try{ delete window[cb]; }catch(e){ window[cb] = undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
+    const timer = setTimeout(()=>{ clean(); reject(new Error("timeout")); }, 12000);
+    window[cb] = (data)=>{
+      clearTimeout(timer); clean();
+      try{ resolve(parseBoard(data)); }catch(e){ reject(e); }
+    };
+    sc.src = "https://docs.google.com/spreadsheets/d/" + SHEET + "/gviz/tq?tqx=responseHandler:" + cb + "&headers=1&t=" + Date.now();
+    sc.onerror = ()=>{ clearTimeout(timer); clean(); reject(new Error("script")); };
+    document.head.appendChild(sc);
+  });
+}
+function cell(row, i){
+  const c = row && row.c && row.c[i];
+  return c && c.v !== null && c.v !== undefined ? String(c.v) : "";
+}
+function parseBoard(data){
+  if(!data || !data.table) return [];
+  const rows = data.table.rows || [];
+  const out = [];
+  rows.forEach(r=>{
+    const name = cell(r, 1).trim();
+    if(!name) return;
+    out.push({
+      name: name,
+      challenge: cell(r, 2).trim(),
+      story: cell(r, 3).trim(),
+      moment: cell(r, 4).trim(),
+      grades: cell(r, 5).trim(),
+      at: cell(r, 0).trim()
+    });
+  });
+  const by = new Map();
+  out.forEach(d=>by.set(d.name, d));
+  return [...by.values()].slice(-40);
+}
 
 function cardHTML(t){
   return `<article class="team">
     <h3>${esc(t.name)}</h3>
-    <p class="meta">${t.grades && t.grades.length? t.grades.join(" · ") : "שכבות לא סומנו"}</p>
-    <span class="tag">${esc(t.challenge||"")}</span>
-    ${t.worked? `<p><b>מה עבד:</b> ${esc(t.worked)}</p>`:""}
-    ${t.stuck? `<p><b>מה נתקע:</b> ${esc(t.stuck)}</p>`:""}
+    ${t.challenge? `<span class="tag">אתגר ${esc(t.challenge)}</span>`:""}
+    ${t.grades? `<p class="meta">${esc(t.grades)}</p>`:""}
+    ${t.story? `<p><b>מה עבד ומה נתקע:</b> ${esc(t.story)}</p>`:""}
     ${t.moment? `<p><b>הרגע המגניב:</b> ${esc(t.moment)}</p>`:""}
   </article>`;
 }
@@ -195,72 +244,43 @@ function render(list){
     ? list.map(cardHTML).join("")
     : `<div class="empty">עוד אין צוותים על הלוח. הצוות הראשון שממלא יופיע כאן — אצל כולם.</div>`;
 }
-function setStatus(state, text){
-  const el = document.getElementById("status");
-  if(!el) return;
-  el.className = "status" + (state? " "+state : "");
-  el.textContent = text;
-}
 
-async function fetchBoard(){
-  const r = await fetch(API + "/json?poll=1&since=all", {cache:"no-store"});
-  if(!r.ok) throw new Error("board " + r.status);
-  const txt = await r.text();
-  const rows = [];
-  txt.split("\n").forEach(line=>{
-    if(!line.trim()) return;
-    let m; try{ m = JSON.parse(line); }catch(e){ return; }
-    if(m.event !== "message" || !m.message) return;
-    let d; try{ d = JSON.parse(m.message); }catch(e){ return; }
-    if(d.app !== APP) return;
-    d.at = d.at || (m.time ? m.time*1000 : 0);
-    rows.push(d);
-  });
-  const by = new Map();
-  rows.sort((a,b)=>a.at-b.at).forEach(d=>by.set(d.team_id || d.name, d));
-  return [...by.values()];
-}
-
-let pollTimer = null;
 async function refresh(){
   try{
-    const list = await fetchBoard();
-    save(list); render(list);
+    const list = await loadBoard();
+    render(list);
     setStatus("live", "לוח חי · מתעדכן לבד");
   }catch(err){
-    render(load());
-    setStatus("offline", "אין חיבור · מנסים שוב");
+    setStatus("offline", "אין חיבור ללוח · מנסים שוב");
   }
 }
 
 async function saveTeam(){
   if(!team.value.trim()){ team.focus(); setStatus("offline", "קודם שם הצוות"); return; }
-  const e = entryFromForm();
-  const list = load();
-  const i = list.findIndex(x=>(x.team_id||x.name)===(e.team_id||e.name));
-  if(i>=0) list[i]=e; else list.push(e);
+  const name = team.value.trim();
+  const chNum = (challenge.value.match(/^\s*(\d)/) || [,""])[1];
+  const story = [worked.value.trim(), stuck.value.trim()].filter(Boolean).join(" | ");
   setStatus("", "שולח ללוח…");
+  postToForm({
+    "entry.2054305223": name,
+    "entry.942748612": chNum,
+    "entry.201871759": story,
+    "entry.1948042019": momentEl.value.trim()
+  });
   const res = document.getElementById("result");
-  try{
-    const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain; charset=utf-8"}, body: JSON.stringify(e)});
-    if(!r.ok) throw new Error("post " + r.status);
-    save(list); render(list);
-    res.classList.add("show");
-    document.getElementById("resultText").textContent = "הכרטיס שלכם עלה ללוח — הוא מופיע עכשיו אצל כל הצוותים ואצל המנחה במליאה. אפשר לתקן ולשלוח שוב, הכרטיס יתעדכן.";
+  res.classList.add("show");
+  document.getElementById("resultText").textContent = "שולח… הכרטיס יופיע על הלוח בעוד רגע, אצל כולם.";
+  setTimeout(async ()=>{
+    document.getElementById("resultText").textContent = "הכרטיס שלכם עלה ללוח. אפשר לתקן ולשלוח שוב — הכרטיס יתעדכן אצל כולם.";
     setStatus("live", "נשלח ללוח");
     await refresh();
-  }catch(err){
-    res.classList.add("show");
-    document.getElementById("resultText").textContent = "לא הצלחנו לשלוח ללוח. בדקו שיש אינטרנט ולחצו שוב — מה שכתבתם נשמר במכשיר.";
-    render(load());
-    setStatus("offline", "לא נשלח · נסו שוב");
-  }
+  }, 3000);
 }
 
 (function init(){
-  render(load());
+  render([]);
   refresh();
-  pollTimer = setInterval(()=>{ if(document.visibilityState !== "hidden") refresh(); }, PROJECTOR ? 6000 : 9000);
+  setInterval(()=>{ if(document.visibilityState !== "hidden") refresh(); }, PROJECTOR ? 6000 : 9000);
 })();
 </script>
 </body>
